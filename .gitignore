@@ -1,0 +1,18 @@
+# Archivos temporales de Office
+~$*
+*.tmp
+.~lock.*
+
+# Archivos de sistema
+.DS_Store
+Thumbs.db
+
+# PDFs y documentos de cliente (datos sensibles)
+*.pdf
+*.docx
+*.xlsx
+*.xls
+*.pptx
+
+# Excepciones: archivos de backup del workflow sí se incluyen
+!backup/*.json
