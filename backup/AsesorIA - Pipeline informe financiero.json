@@ -756,6 +756,319 @@
           "name": "Gmail account"
         }
       }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "aa1bb2cc-dd3e-4f5a-b6c7-d8e9f0a1b2c3",
+                    "leftValue": "={{ $json[\"Decisión\"] }}",
+                    "rightValue": "aprobar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "aprobar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "bb2cc3dd-ee4f-5a6b-c7d8-e9f0a1b2c3d4",
+                    "leftValue": "={{ $json[\"Decisión\"] }}",
+                    "rightValue": "regenerar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "regenerar"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        5200,
+        80
+      ],
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "name": "Switch · Decisión"
+    },
+    {
+      "parameters": {
+        "sendTo": "nachomc00@gmail.com",
+        "subject": "=✅ [AsesorIA] Informe {{ $('Google Drive Trigger').first().json.name }} aprobado y listo",
+        "message": "=<p>El informe financiero de <strong>{{ $('Google Drive Trigger').first().json.name }}</strong> ha sido <strong>aprobado</strong>.</p><p>Puedes consultarlo en Google Drive:<br><a href=\"{{ $('Format Document Output').first().json.documento_generado.url }}\">{{ $('Format Document Output').first().json.documento_generado.nombre }}</a></p><p>AsesorIA · Flujo automatizado</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        5440,
+        -80
+      ],
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "name": "Notify Approval",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Zuszk0bm4lTjBER9",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// FASE 8 · RAMA REGENERAR — Segunda llamada a Claude con feedback del asesor\nconst feedback = $json[\"Comentarios para regenerar\"] || \"\";\nconst analisisPrevio = $('Parse Analysis Response').first().json.analisis;\nconst data = $('Compute Financial Ratios').first().json;\n\nconst analisisSchema = {\n  type: \"object\",\n  required: [\"resumen_ejecutivo\",\"rating_crediticio\",\"valoraciones_ratios\",\"diagnostico_financiero\",\"fortalezas\",\"riesgos\",\"plan_accion\",\"kpis_objetivo\",\"frases_bancarias\"],\n  properties: {\n    resumen_ejecutivo: {\n      type: \"object\",\n      required: [\"situacion_financiera\",\"posicion_global\",\"recomendacion_principal\",\"siguiente_paso\",\"areas_mejora\",\"mensaje_clave\"],\n      properties: {\n        situacion_financiera: { enum: [\"Excelente\",\"Buena\",\"Aceptable\",\"Vigilancia\",\"Preocupante\",\"Crítica\"], description: \"Valoración global de un solo término\" },\n        posicion_global: { type: \"string\" },\n        recomendacion_principal: { type: \"string\" },\n        siguiente_paso: { type: \"string\" },\n        areas_mejora: { type: \"array\", minItems: 3, maxItems: 3, items: { type: \"string\" } },\n        mensaje_clave: { type: \"string\" }\n      }\n    },\n    rating_crediticio: {\n      type: \"object\",\n      required: [\"rating_actual\",\"etiqueta\",\"explicacion\",\"rating_12m\",\"rating_24m\",\"scores\"],\n      properties: {\n        rating_actual: { enum: [\"AAA\",\"AA\",\"A\",\"BBB\",\"BB\",\"B\",\"CCC\",\"CC\",\"C\"] },\n        etiqueta: { enum: [\"Excelente\",\"Muy bueno\",\"Bueno\",\"Aceptable\",\"Vigilancia\",\"Alto riesgo\"] },\n        explicacion: { type: \"string\" },\n        rating_12m: { enum: [\"AAA\",\"AA\",\"A\",\"BBB\",\"BB\",\"B\",\"CCC\",\"CC\",\"C\"] },\n        rating_24m: { enum: [\"AAA\",\"AA\",\"A\",\"BBB\",\"BB\",\"B\",\"CCC\",\"CC\",\"C\"] },\n        scores: {\n          type: \"object\",\n          required: [\"solvencia\",\"liquidez\",\"rentabilidad\",\"capacidad_repago\",\"gestion\"],\n          properties: {\n            solvencia: { type: \"integer\", minimum: 0, maximum: 100 },\n            liquidez: { type: \"integer\", minimum: 0, maximum: 100 },\n            rentabilidad: { type: \"integer\", minimum: 0, maximum: 100 },\n            capacidad_repago: { type: \"integer\", minimum: 0, maximum: 100 },\n            gestion: { type: \"integer\", minimum: 0, maximum: 100 }\n          }\n        }\n      }\n    },\n    valoraciones_ratios: {\n      type: \"object\",\n      required: [\"liquidez\",\"deuda_ebitda\",\"cobertura_intereses\",\"dscr\",\"equity_ratio\"],\n      properties: {\n        liquidez: { type: \"object\", properties: { valoracion: { enum: [\"Excelente\",\"Bueno\",\"Aceptable\",\"Justo\",\"Insuficiente\"] }, interpretacion: { type: \"string\" } } },\n        acid_test: { type: \"object\", properties: { valoracion: { enum: [\"Excelente\",\"Bueno\",\"Aceptable\",\"Justo\",\"Insuficiente\"] }, interpretacion: { type: \"string\" } } },\n        deuda_ebitda: { type: \"object\", properties: { valoracion: { enum: [\"Excelente\",\"Bueno\",\"Aceptable\",\"Justo\",\"Insuficiente\"] }, interpretacion: { type: \"string\" } } },\n        cobertura_intereses: { type: \"object\", properties: { valoracion: { enum: [\"Excelente\",\"Bueno\",\"Aceptable\",\"Justo\",\"Insuficiente\"] }, interpretacion: { type: \"string\" } } },\n        dscr: { type: \"object\", properties: { valoracion: { enum: [\"Excelente\",\"Bueno\",\"Aceptable\",\"Justo\",\"Insuficiente\"] }, interpretacion: { type: \"string\" } } },\n        equity_ratio: { type: \"object\", properties: { valoracion: { enum: [\"Excelente\",\"Bueno\",\"Aceptable\",\"Justo\",\"Insuficiente\"] }, interpretacion: { type: \"string\" } } },\n        working_capital: { type: \"object\", properties: { valoracion: { enum: [\"Excelente\",\"Bueno\",\"Aceptable\",\"Justo\",\"Insuficiente\"] }, interpretacion: { type: \"string\" } } }\n      }\n    },\n    diagnostico_financiero: {\n      type: \"object\",\n      required: [\"evolucion_financiera\",\"tendencia\",\"estructura_deuda\",\"diagnostico_circulante\",\"veredicto_capacidad_repago\",\"detalle_capacidad_repago\"],\n      properties: {\n        evolucion_financiera: { type: \"string\" },\n        tendencia: { enum: [\"Creciente\",\"Estable\",\"Decreciente\",\"Volátil\"] },\n        estructura_deuda: { type: \"string\" },\n        diagnostico_circulante: { type: \"string\" },\n        veredicto_capacidad_repago: { enum: [\"Holgada\",\"Suficiente\",\"Justa\",\"Insuficiente\"] },\n        detalle_capacidad_repago: { type: \"string\" }\n      }\n    },\n    fortalezas: {\n      type: \"object\",\n      required: [\"financiero\",\"mercado\",\"track_record\",\"gestion\",\"garantias\",\"sector\"],\n      properties: {\n        financiero: { type: \"string\" },\n        mercado: { type: \"string\" },\n        track_record: { type: \"string\" },\n        gestion: { type: \"string\" },\n        garantias: { type: \"string\" },\n        sector: { type: \"string\" }\n      }\n    },\n    riesgos: {\n      type: \"array\", minItems: 3, maxItems: 5,\n      items: {\n        type: \"object\",\n        required: [\"titulo\",\"categoria\",\"probabilidad\",\"impacto\",\"mitigante\"],\n        properties: {\n          titulo: { type: \"string\" },\n          categoria: { enum: [\"Financiero\",\"Operativo\",\"Mercado\",\"Crédito\",\"Liquidez\",\"Concentración\",\"Regulatorio\"] },\n          probabilidad: { enum: [\"Baja\",\"Media\",\"Alta\"] },\n          impacto: { enum: [\"Bajo\",\"Medio\",\"Alto\"] },\n          mitigante: { type: \"string\" }\n        }\n      }\n    },\n    plan_accion: {\n      type: \"object\",\n      required: [\"corto_plazo\",\"medio_plazo\",\"largo_plazo\",\"impacto_total_anual_eur\"],\n      properties: {\n        corto_plazo: { type: \"array\", minItems: 3, maxItems: 3, items: { type: \"object\", required: [\"descripcion\",\"impacto_eur_estimado\",\"prioridad\"], properties: { descripcion: { type: \"string\" }, impacto_eur_estimado: { type: \"number\" }, prioridad: { enum: [\"Alta\",\"Media\",\"Baja\"] } } } },\n        medio_plazo: { type: \"array\", minItems: 3, maxItems: 3, items: { type: \"object\", required: [\"descripcion\",\"impacto_eur_estimado\",\"prioridad\"], properties: { descripcion: { type: \"string\" }, impacto_eur_estimado: { type: \"number\" }, prioridad: { enum: [\"Alta\",\"Media\",\"Baja\"] } } } },\n        largo_plazo: { type: \"array\", minItems: 3, maxItems: 3, items: { type: \"object\", required: [\"descripcion\",\"impacto_eur_estimado\",\"prioridad\"], properties: { descripcion: { type: \"string\" }, impacto_eur_estimado: { type: \"number\" }, prioridad: { enum: [\"Alta\",\"Media\",\"Baja\"] } } } },\n        impacto_total_anual_eur: { type: \"number\" }\n      }\n    },\n    kpis_objetivo: {\n      type: \"object\",\n      required: [\"coste_medio_deuda\",\"ratio_liquidez\",\"dscr\",\"deuda_ebitda\",\"equity_ratio\",\"margen_ebitda\"],\n      properties: {\n        coste_medio_deuda: { type: \"object\", required: [\"target_12m\",\"target_24m\"], properties: { target_12m: { type: \"string\" }, target_24m: { type: \"string\" } } },\n        ratio_liquidez: { type: \"object\", required: [\"target_12m\",\"target_24m\"], properties: { target_12m: { type: \"string\" }, target_24m: { type: \"string\" } } },\n        dscr: { type: \"object\", required: [\"target_12m\",\"target_24m\"], properties: { target_12m: { type: \"string\" }, target_24m: { type: \"string\" } } },\n        deuda_ebitda: { type: \"object\", required: [\"target_12m\",\"target_24m\"], properties: { target_12m: { type: \"string\" }, target_24m: { type: \"string\" } } },\n        equity_ratio: { type: \"object\", required: [\"target_12m\",\"target_24m\"], properties: { target_12m: { type: \"string\" }, target_24m: { type: \"string\" } } },\n        margen_ebitda: { type: \"object\", required: [\"target_12m\",\"target_24m\"], properties: { target_12m: { type: \"string\" }, target_24m: { type: \"string\" } } }\n      }\n    },\n    frases_bancarias: {\n      type: \"object\",\n      required: [\"resumen_global\",\"ratios\",\"fortalezas\",\"riesgos\",\"conclusion\",\"operacion\"],\n      properties: {\n        resumen_global: { type: \"string\" },\n        ratios: { type: \"string\" },\n        fortalezas: { type: \"string\" },\n        riesgos: { type: \"string\" },\n        conclusion: { type: \"string\" },\n        operacion: { type: \"string\" }\n      }\n    }\n  }\n};\n\nconst systemPrompt = 'Eres un analista financiero senior de banca privada en España, en el rol de CFO externo de la empresa cliente.\\n\\nCONTEXTO: Estás realizando una REVISIÓN del análisis financiero. El asesor ha revisado tu primer análisis y ha solicitado cambios específicos. Debes incorporar todas las correcciones y mejoras indicadas.\\n\\nTu misión es producir un análisis REVISADO mediante la herramienta \"redactar_analisis\".\\n\\nTono y estilo (innegociables):\\n- Profesional técnico, propio de banca privada y CFO senior.\\n- Conciso, directo, basado en cifras concretas. Cada afirmación con su número.\\n- Evita lenguaje emocional, exclamaciones, adornos.\\n- Trata de \"tú\" al asesor que lee el informe.\\n- Frases cortas, alta densidad informativa.\\n- Estilo argumentativo, no neutral.\\n\\nReglas innegociables:\\n1. NUNCA inventes cifras. Todas las que cites deben venir del input.\\n2. Si una cifra es null, NO la menciones.\\n3. Porcentajes con símbolo % (ej: \"21,9 %\"), no como decimal.\\n4. Importes en euros con separador de miles (ej: \"7.601.531 €\"). Redondea a millares si > 1 M €.\\n5. Ratios con 2 decimales.\\n6. Variaciones interanuales destacables (>10 %): señálalas siempre.\\n7. Los textos descriptivos van en oraciones completas, NO en bullets sueltos.\\n\\nMETODOLOGÍA DE RATING CREDITICIO:\\nCalcula el rating actual como ponderación de:\\n- Solvencia (peso 25 %): Equity ratio, DFN/EBITDA, ratio de solvencia.\\n- Liquidez (peso 20 %): Ratio liquidez, acid-test, fondo de maniobra positivo.\\n- Rentabilidad (peso 20 %): Margen EBITDA, ROE, ROA.\\n- Capacidad de repago (peso 25 %): DSCR, cobertura intereses, generación caja.\\n- Gestión y entorno (peso 10 %): tendencia, concentración bancaria, diversificación.\\n\\nScore 0-100 por dimensión. Rating: 85-100→AAA | 70-84→AA | 60-69→A | 50-59→BBB | 40-49→BB | 30-39→B | <30→CCC\\n\\nUMBRALES BANCARIOS DE REFERENCIA:\\n- Ratio liquidez: > 1,2 aceptable | > 1,5 bueno | > 2 excelente\\n- DFN/EBITDA: < 2 excelente | < 3,5 aceptable | > 4 vigilancia | > 5 preocupante\\n- DSCR: > 1,5 excelente | > 1,25 aceptable | < 1,1 insuficiente\\n- Cobertura intereses: > 5 excelente | > 3 aceptable | < 2 vigilancia\\n- Equity ratio: > 40 % excelente | > 25 % aceptable | < 15 % preocupante\\n- Margen EBITDA: > 15 % excelente | > 10 % bueno | > 5 % aceptable | < 3 % bajo\\n\\nPLAN DE ACCIÓN: Las 9 acciones deben ser CONCRETAS, citar entidades/productos/partidas concretos del input y tener impacto cuantificado en EUR/año basado en cifras reales.\\n\\nDevuelve solo el JSON resultante mediante la herramienta. No añadas texto adicional.';\n\nconst datosResumen = {\n  ejercicios: data.ejercicios,\n  magnitudes_inicio: data.magnitudes.ejercicio_inicio,\n  magnitudes_fin: data.magnitudes.ejercicio_fin,\n  ratios_inicio: data.ratios.ejercicio_inicio,\n  ratios_fin: data.ratios.ejercicio_fin,\n  variaciones: data.variaciones,\n  concentracion_bancaria: data.concentracion_bancaria,\n  pool_resumen: {\n    numero_operaciones: data.documents.pool?.metadatos?.numero_operaciones,\n    numero_entidades: data.documents.pool?.metadatos?.numero_entidades,\n    cuota_anual_total: data.documents.pool?.totales?.cuota_anual_total,\n    saldo_total_dispuesto: data.documents.pool?.totales?.saldo_total_dispuesto,\n    limite_total: data.documents.pool?.totales?.limite_total\n  }\n};\n\nconst userMessage = 'FEEDBACK DEL ASESOR para esta revisión:\\n\"' + feedback + '\"\\n\\n' +\n  'ANÁLISIS ANTERIOR (incorpora el feedback sobre este análisis):\\n```json\\n' + JSON.stringify(analisisPrevio, null, 2) + '\\n```\\n\\n' +\n  'DATOS FINANCIEROS ORIGINALES (siguen siendo la fuente de verdad):\\n```json\\n' + JSON.stringify(datosResumen, null, 2) + '\\n```\\n\\n' +\n  'Genera el análisis REVISADO incorporando el feedback del asesor. Mantén todo lo correcto y mejora según las indicaciones.';\n\nconst body = {\n  model: \"claude-sonnet-4-6\",\n  max_tokens: 8192,\n  system: systemPrompt,\n  messages: [\n    { role: \"user\", content: [{ type: \"text\", text: userMessage }] }\n  ],\n  tools: [\n    {\n      name: \"redactar_analisis\",\n      description: \"Estructura el análisis financiero completo revisado para alimentar templates de Diagnóstico, Plan Financiero y Dossier Bancario\",\n      input_schema: analisisSchema\n    }\n  ],\n  tool_choice: { type: \"tool\", name: \"redactar_analisis\" }\n};\n\nreturn [{\n  json: {\n    body,\n    datos_originales: data,\n    feedback\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5440,
+        240
+      ],
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+      "name": "Build Regeneration Request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5680,
+        240
+      ],
+      "id": "d4e5f6a7-b8c9-0123-defa-234567890123",
+      "name": "Anthropic - Regenerate Analysis",
+      "credentials": {
+        "anthropicApi": {
+          "id": "uK0G3M9gGdc7B890",
+          "name": "Anthropic - AsesorIA - cuenta Nacho"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// FASE 8 · RAMA REGENERAR — Extraer el análisis revisado de la respuesta\nconst response = $json;\n\nif (!response.content || !Array.isArray(response.content)) {\n  throw new Error('Respuesta del LLM sin formato esperado');\n}\n\nconst toolUseBlock = response.content.find(b => b.type === 'tool_use');\nif (!toolUseBlock) {\n  const textBlock = response.content.find(b => b.type === 'text');\n  throw new Error('El LLM no usó la herramienta. Respuesta: ' + (textBlock?.text || 'sin texto'));\n}\n\nif (toolUseBlock.name !== 'redactar_analisis') {\n  throw new Error('Herramienta inesperada: ' + toolUseBlock.name);\n}\n\nconst analisis = toolUseBlock.input;\nconst datosOriginales = $('Build Regeneration Request').first().json.datos_originales;\n\nconst costeAnalisis = response.usage\n  ? ((response.usage.input_tokens * 3 + response.usage.output_tokens * 15) / 1_000_000)\n  : 0;\n\nreturn [{\n  json: {\n    analisis,\n    magnitudes: datosOriginales.magnitudes,\n    ratios: datosOriginales.ratios,\n    variaciones: datosOriginales.variaciones,\n    concentracion_bancaria: datosOriginales.concentracion_bancaria,\n    ejercicios: datosOriginales.ejercicios,\n    documents: datosOriginales.documents,\n    avisos_extraccion: datosOriginales.avisos,\n    metadatos: {\n      ...datosOriginales.metadatos,\n      coste_fase8_eur: Math.round(costeAnalisis * 10000) / 10000,\n      coste_total_acumulado_eur: Math.round(((datosOriginales.metadatos?.coste_total_eur || 0) + costeAnalisis) * 10000) / 10000,\n      tokens_fase8_input: response.usage?.input_tokens,\n      tokens_fase8_output: response.usage?.output_tokens\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5920,
+        240
+      ],
+      "id": "e5f6a7b8-c9d0-1234-efab-345678901234",
+      "name": "Parse Regeneration Response"
+    },
+    {
+      "parameters": {
+        "jsCode": "// FASE 7 — GENERACIÓN DE INFORME · Construir HTML del informe Word\n// Recibe: análisis IA + ratios + magnitudes + concentración bancaria\n// Devuelve: { html, fileName, parentFolderId } para el siguiente paso\n\nconst data = $json;\nconst analisis = data.analisis;\nconst magnitudes = data.magnitudes;\nconst ratios = data.ratios;\nconst concentracion = data.concentracion_bancaria;\nconst ejercicios = data.ejercicios;\nconst variaciones = data.variaciones;\n\n// === Helpers de formato ===\nfunction eur(n) {\n  if (n == null) return '-';\n  if (Math.abs(n) >= 1_000_000) {\n    return (n / 1_000_000).toFixed(2).replace('.', ',') + ' M €';\n  }\n  return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(n) + ' €';\n}\nfunction pct(n, decimals = 1) {\n  if (n == null) return '-';\n  return (n * 100).toFixed(decimals).replace('.', ',') + ' %';\n}\nfunction ratio(n, decimals = 2) {\n  if (n == null) return '-';\n  return n.toFixed(decimals).replace('.', ',');\n}\nfunction num(n) {\n  if (n == null) return '-';\n  return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(n);\n}\n\n// === Datos clave ===\nconst empresaName = data.documents?.balance?.metadatos?.notas\n  ? '[NOMBRE EMPRESA]' // placeholder, no extraído todavía\n  : '[NOMBRE EMPRESA]';\nconst fecha = new Date().toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' });\nconst eIni = ejercicios?.inicio || 'Ejercicio inicio';\nconst eFin = ejercicios?.fin || 'Ejercicio fin';\n\n// === Construir HTML del informe ===\nconst html = `<!DOCTYPE html>\n<html lang=\"es\">\n<head>\n<meta charset=\"UTF-8\">\n<title>Informe Financiero - ${empresaName}</title>\n<style>\n  body { font-family: 'Calibri', 'Arial', sans-serif; font-size: 11pt; color: #1a1a1a; line-height: 1.5; }\n  h1 { color: #0f2647; font-size: 22pt; border-bottom: 3px solid #c9a961; padding-bottom: 8pt; margin-bottom: 0; }\n  h2 { color: #0f2647; font-size: 14pt; border-bottom: 2px solid #c9a961; padding-bottom: 4pt; margin-top: 24pt; }\n  h3 { color: #1e3a5f; font-size: 12pt; margin-top: 16pt; }\n  .meta { color: #595959; font-size: 10pt; margin-bottom: 24pt; }\n  .key-msg { background: #fff8e6; border-left: 4pt solid #c9a961; padding: 12pt; margin: 16pt 0; font-style: italic; }\n  table { border-collapse: collapse; width: 100%; margin: 12pt 0; font-size: 10pt; }\n  th { background: #0f2647; color: #c9a961; font-weight: 700; padding: 8pt; text-align: left; }\n  td { border-bottom: 1pt solid #e0e0e0; padding: 6pt 8pt; }\n  tr:nth-child(even) td { background: #fafaf7; }\n  ul { margin: 8pt 0; padding-left: 24pt; }\n  li { margin-bottom: 4pt; }\n  .rating-box { display: inline-block; padding: 8pt 16pt; background: #0f2647; color: #c9a961; font-weight: 700; font-size: 14pt; border-radius: 4pt; }\n  .footer { color: #7f7f7f; font-size: 9pt; margin-top: 32pt; border-top: 1pt solid #c9a961; padding-top: 8pt; }\n  .label { color: #707070; font-size: 9pt; text-transform: uppercase; letter-spacing: 1pt; }\n</style>\n</head>\n<body>\n\n<h1>INFORME FINANCIERO</h1>\n<p class=\"meta\">\n  <strong>EMPRESA:</strong> ${empresaName}<br>\n  <strong>PERÍODO ANALIZADO:</strong> Ejercicios ${eIni} – ${eFin}<br>\n  <strong>FECHA DEL INFORME:</strong> ${fecha}<br>\n  <em>Documento confidencial preparado para uso interno y gestión bancaria</em>\n</p>\n\n<h2>1. Resumen ejecutivo</h2>\n<p><strong>Situación financiera:</strong> ${analisis.resumen_ejecutivo.situacion_financiera}</p>\n<p>${analisis.resumen_ejecutivo.posicion_global}</p>\n<p><strong>Recomendación principal:</strong> ${analisis.resumen_ejecutivo.recomendacion_principal}</p>\n<p><strong>Siguiente paso sugerido:</strong> ${analisis.resumen_ejecutivo.siguiente_paso}</p>\n\n<h3>Áreas de mejora identificadas</h3>\n<ul>\n  ${analisis.resumen_ejecutivo.areas_mejora.map(a => `<li>${a}</li>`).join('')}\n</ul>\n\n<div class=\"key-msg\">${analisis.resumen_ejecutivo.mensaje_clave}</div>\n\n<h2>2. Rating crediticio</h2>\n<p>\n  <span class=\"rating-box\">${analisis.rating_crediticio.rating_actual} — ${analisis.rating_crediticio.etiqueta}</span>\n</p>\n<p>${analisis.rating_crediticio.explicacion}</p>\n\n<h3>Desglose de scores</h3>\n<table>\n  <tr><th>Dimensión</th><th>Score (0-100)</th></tr>\n  <tr><td>Solvencia y estructura</td><td>${analisis.rating_crediticio.scores.solvencia}</td></tr>\n  <tr><td>Liquidez y circulante</td><td>${analisis.rating_crediticio.scores.liquidez}</td></tr>\n  <tr><td>Rentabilidad</td><td>${analisis.rating_crediticio.scores.rentabilidad}</td></tr>\n  <tr><td>Capacidad de repago</td><td>${analisis.rating_crediticio.scores.capacidad_repago}</td></tr>\n  <tr><td>Gestión y entorno</td><td>${analisis.rating_crediticio.scores.gestion}</td></tr>\n</table>\n\n<p><strong>Evolución proyectada:</strong> ${analisis.rating_crediticio.rating_actual} actual → ${analisis.rating_crediticio.rating_12m} en 12 meses → ${analisis.rating_crediticio.rating_24m} en 24 meses (con ejecución del plan de acción).</p>\n\n<h2>3. Magnitudes clave y evolución</h2>\n<table>\n  <tr><th>Magnitud</th><th>${eIni}</th><th>${eFin}</th><th>Variación</th></tr>\n  <tr><td>Cifra de negocios</td><td>${eur(magnitudes.ejercicio_inicio?.cifra_negocios)}</td><td>${eur(magnitudes.ejercicio_fin?.cifra_negocios)}</td><td>${pct(variaciones?.cifra_negocios_pct)}</td></tr>\n  <tr><td>EBITDA</td><td>${eur(magnitudes.ejercicio_inicio?.ebitda)}</td><td>${eur(magnitudes.ejercicio_fin?.ebitda)}</td><td>${pct(variaciones?.ebitda_pct)}</td></tr>\n  <tr><td>Resultado del ejercicio</td><td>${eur(magnitudes.ejercicio_inicio?.resultado_ejercicio)}</td><td>${eur(magnitudes.ejercicio_fin?.resultado_ejercicio)}</td><td>${pct(variaciones?.resultado_pct)}</td></tr>\n  <tr><td>Activo total</td><td>${eur(magnitudes.ejercicio_inicio?.activo_total)}</td><td>${eur(magnitudes.ejercicio_fin?.activo_total)}</td><td>${pct(variaciones?.activo_total_pct)}</td></tr>\n  <tr><td>Patrimonio neto</td><td>${eur(magnitudes.ejercicio_inicio?.patrimonio_neto)}</td><td>${eur(magnitudes.ejercicio_fin?.patrimonio_neto)}</td><td>${pct(variaciones?.patrimonio_neto_pct)}</td></tr>\n  <tr><td>Deuda financiera neta</td><td>${eur(magnitudes.ejercicio_inicio?.deuda_financiera_neta)}</td><td>${eur(magnitudes.ejercicio_fin?.deuda_financiera_neta)}</td><td>${pct(variaciones?.deuda_financiera_neta_pct)}</td></tr>\n</table>\n\n<p><strong>Tendencia:</strong> ${analisis.diagnostico_financiero.tendencia}. ${analisis.diagnostico_financiero.evolucion_financiera}</p>\n\n<h2>4. Análisis del equilibrio financiero</h2>\n<p>${analisis.diagnostico_financiero.diagnostico_circulante}</p>\n\n<h3>Indicadores de circulante (${eFin})</h3>\n<table>\n  <tr><th>Indicador</th><th>Valor</th></tr>\n  <tr><td>Fondo de maniobra (FM = AC − PC)</td><td>${eur(ratios.ejercicio_fin?.ciclo_explotacion?.fondo_maniobra)}</td></tr>\n  <tr><td>NOF (existencias + clientes − proveedores)</td><td>${eur(ratios.ejercicio_fin?.ciclo_explotacion?.nof)}</td></tr>\n  <tr><td>Activo corriente</td><td>${eur(magnitudes.ejercicio_fin?.activo_corriente)}</td></tr>\n  <tr><td>Pasivo corriente</td><td>${eur(magnitudes.ejercicio_fin?.pasivo_corriente)}</td></tr>\n</table>\n\n<h2>5. Ratios financieros y benchmarks bancarios</h2>\n<table>\n  <tr><th>Ratio</th><th>Valor (${eFin})</th><th>Benchmark</th><th>Valoración</th><th>Interpretación</th></tr>\n  <tr>\n    <td>Liquidez (AC/PC)</td>\n    <td>${ratio(ratios.ejercicio_fin?.liquidez?.ratio_liquidez)}</td>\n    <td>&gt; 1,2</td>\n    <td>${analisis.valoraciones_ratios.liquidez?.valoracion || '-'}</td>\n    <td>${analisis.valoraciones_ratios.liquidez?.interpretacion || '-'}</td>\n  </tr>\n  <tr>\n    <td>DFN / EBITDA</td>\n    <td>${ratio(ratios.ejercicio_fin?.solvencia_endeudamiento?.dfn_sobre_ebitda)}</td>\n    <td>&lt; 3,5</td>\n    <td>${analisis.valoraciones_ratios.deuda_ebitda?.valoracion || '-'}</td>\n    <td>${analisis.valoraciones_ratios.deuda_ebitda?.interpretacion || '-'}</td>\n  </tr>\n  <tr>\n    <td>Cobertura intereses</td>\n    <td>${ratio(ratios.ejercicio_fin?.cobertura_deuda?.cobertura_gastos_financieros)}</td>\n    <td>&gt; 3</td>\n    <td>${analisis.valoraciones_ratios.cobertura_intereses?.valoracion || '-'}</td>\n    <td>${analisis.valoraciones_ratios.cobertura_intereses?.interpretacion || '-'}</td>\n  </tr>\n  <tr>\n    <td>DSCR</td>\n    <td>${ratio(ratios.ejercicio_fin?.cobertura_deuda?.dscr)}</td>\n    <td>&gt; 1,25</td>\n    <td>${analisis.valoraciones_ratios.dscr?.valoracion || '-'}</td>\n    <td>${analisis.valoraciones_ratios.dscr?.interpretacion || '-'}</td>\n  </tr>\n  <tr>\n    <td>Equity ratio (autonomía)</td>\n    <td>${pct(ratios.ejercicio_fin?.solvencia_endeudamiento?.autonomia_financiera)}</td>\n    <td>&gt; 25 %</td>\n    <td>${analisis.valoraciones_ratios.equity_ratio?.valoracion || '-'}</td>\n    <td>${analisis.valoraciones_ratios.equity_ratio?.interpretacion || '-'}</td>\n  </tr>\n  <tr>\n    <td>Margen EBITDA</td>\n    <td>${pct(ratios.ejercicio_fin?.rentabilidad?.margen_ebitda)}</td>\n    <td>&gt; 10 %</td>\n    <td>—</td>\n    <td>—</td>\n  </tr>\n  <tr>\n    <td>ROE</td>\n    <td>${pct(ratios.ejercicio_fin?.rentabilidad?.roe)}</td>\n    <td>&gt; 15 %</td>\n    <td>—</td>\n    <td>—</td>\n  </tr>\n</table>\n\n<div class=\"key-msg\">${analisis.frases_bancarias.ratios}</div>\n\n<h2>6. Estructura de deuda y capacidad de repago</h2>\n<p>${analisis.diagnostico_financiero.estructura_deuda}</p>\n\n<h3>Concentración por entidad (top 5)</h3>\n<table>\n  <tr><th>Entidad</th><th>Saldo dispuesto</th><th>% del pool</th><th>Límite concedido</th></tr>\n  ${(concentracion?.top_5_entidades || []).map(e => `\n    <tr>\n      <td>${e.entidad}</td>\n      <td>${eur(e.saldo_dispuesto)}</td>\n      <td>${pct(e.porcentaje_pool)}</td>\n      <td>${eur(e.limite_concedido || 0)}</td>\n    </tr>\n  `).join('')}\n</table>\n\n<p><strong>Veredicto de capacidad de repago:</strong> <em>${analisis.diagnostico_financiero.veredicto_capacidad_repago}</em></p>\n<p>${analisis.diagnostico_financiero.detalle_capacidad_repago}</p>\n\n<h2>7. Fortalezas (6 áreas)</h2>\n<h3>Financiero</h3><p>${analisis.fortalezas.financiero}</p>\n<h3>Posición de mercado</h3><p>${analisis.fortalezas.mercado}</p>\n<h3>Track record</h3><p>${analisis.fortalezas.track_record}</p>\n<h3>Gestión</h3><p>${analisis.fortalezas.gestion}</p>\n<h3>Garantías</h3><p>${analisis.fortalezas.garantias}</p>\n<h3>Sector</h3><p>${analisis.fortalezas.sector}</p>\n\n<div class=\"key-msg\">${analisis.frases_bancarias.fortalezas}</div>\n\n<h2>8. Mapa de riesgos y mitigantes</h2>\n<table>\n  <tr><th>Riesgo</th><th>Categoría</th><th>Probabilidad</th><th>Impacto</th><th>Mitigante</th></tr>\n  ${(analisis.riesgos || []).map(r => `\n    <tr>\n      <td>${r.titulo}</td>\n      <td>${r.categoria}</td>\n      <td>${r.probabilidad}</td>\n      <td>${r.impacto}</td>\n      <td>${r.mitigante}</td>\n    </tr>\n  `).join('')}\n</table>\n\n<div class=\"key-msg\">${analisis.frases_bancarias.riesgos}</div>\n\n<h2>9. Plan de acción</h2>\n\n<h3>Corto plazo (0–3 meses)</h3>\n<table>\n  <tr><th>Acción</th><th>Impacto anual EUR</th><th>Prioridad</th></tr>\n  ${analisis.plan_accion.corto_plazo.map(a => `\n    <tr><td>${a.descripcion}</td><td>${eur(a.impacto_eur_estimado)}</td><td>${a.prioridad}</td></tr>\n  `).join('')}\n</table>\n\n<h3>Medio plazo (3–12 meses)</h3>\n<table>\n  <tr><th>Acción</th><th>Impacto anual EUR</th><th>Prioridad</th></tr>\n  ${analisis.plan_accion.medio_plazo.map(a => `\n    <tr><td>${a.descripcion}</td><td>${eur(a.impacto_eur_estimado)}</td><td>${a.prioridad}</td></tr>\n  `).join('')}\n</table>\n\n<h3>Largo plazo (12+ meses)</h3>\n<table>\n  <tr><th>Acción</th><th>Impacto anual EUR</th><th>Prioridad</th></tr>\n  ${analisis.plan_accion.largo_plazo.map(a => `\n    <tr><td>${a.descripcion}</td><td>${eur(a.impacto_eur_estimado)}</td><td>${a.prioridad}</td></tr>\n  `).join('')}\n</table>\n\n<p><strong>Impacto total anual estimado del plan:</strong> ${eur(analisis.plan_accion.impacto_total_anual_eur)}</p>\n\n<h2>10. KPIs objetivo</h2>\n<table>\n  <tr><th>KPI</th><th>Objetivo 12m</th><th>Objetivo 24m</th></tr>\n  <tr><td>Coste medio deuda</td><td>${analisis.kpis_objetivo.coste_medio_deuda?.target_12m || '-'}</td><td>${analisis.kpis_objetivo.coste_medio_deuda?.target_24m || '-'}</td></tr>\n  <tr><td>Ratio liquidez</td><td>${analisis.kpis_objetivo.ratio_liquidez?.target_12m || '-'}</td><td>${analisis.kpis_objetivo.ratio_liquidez?.target_24m || '-'}</td></tr>\n  <tr><td>DSCR</td><td>${analisis.kpis_objetivo.dscr?.target_12m || '-'}</td><td>${analisis.kpis_objetivo.dscr?.target_24m || '-'}</td></tr>\n  <tr><td>Deuda / EBITDA</td><td>${analisis.kpis_objetivo.deuda_ebitda?.target_12m || '-'}</td><td>${analisis.kpis_objetivo.deuda_ebitda?.target_24m || '-'}</td></tr>\n  <tr><td>Equity ratio</td><td>${analisis.kpis_objetivo.equity_ratio?.target_12m || '-'}</td><td>${analisis.kpis_objetivo.equity_ratio?.target_24m || '-'}</td></tr>\n  <tr><td>Margen EBITDA</td><td>${analisis.kpis_objetivo.margen_ebitda?.target_12m || '-'}</td><td>${analisis.kpis_objetivo.margen_ebitda?.target_24m || '-'}</td></tr>\n</table>\n\n<h2>11. Conclusión y planteamiento estratégico</h2>\n<p>${analisis.frases_bancarias.resumen_global}</p>\n<p>${analisis.frases_bancarias.conclusion}</p>\n<div class=\"key-msg\">${analisis.frases_bancarias.operacion}</div>\n\n<div class=\"footer\">\n  Informe generado automáticamente por AsesorIA · ${fecha}<br>\n  Coste de procesamiento: ${data.metadatos?.coste_total_acumulado_eur || '0'} € · Tokens: ${(data.metadatos?.tokens_input_total || 0) + (data.metadatos?.tokens_fase5_input || 0)} input / ${(data.metadatos?.tokens_output_total || 0) + (data.metadatos?.tokens_fase5_output || 0)} output<br>\n  <em>Documento sujeto a revisión humana antes de su entrega al cliente</em>\n</div>\n\n</body>\n</html>`;\n\n// === Output ===\nconst trigger = $('Google Drive Trigger').first().json;\nconst fileName = `Informe_${trigger.name}_${new Date().toISOString().split('T')[0]}.html`;\nconst parentFolderId = trigger.id; // misma carpeta del cliente (la del trigger)\n\nreturn [{\n  json: {\n    html,\n    fileName,\n    parentFolderId,\n    // Pasamos el resto de datos para los siguientes nodos\n    analisis,\n    metadatos: data.metadatos\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6160,
+        240
+      ],
+      "id": "f6a7b8c9-d0e1-2345-fabc-456789012345",
+      "name": "Build Report HTML v2"
+    },
+    {
+      "parameters": {
+        "jsCode": "// FASE 7 (Plan B) — Construir multipart body para Drive API\n// Recibe: { html, fileName, parentFolderId } de Build Report HTML\n// Devuelve: { body, contentType, ... } listos para HTTP Request\n\nconst html = $json.html;\nconst fileNameBase = $json.fileName.replace(/\\.html$/, '') + ' (v2)';\nconst parentFolderId = $json.parentFolderId;\n\n// Metadata: indicamos que el destino sea Google Doc (no HTML)\nconst metadata = {\n  name: fileNameBase,\n  mimeType: 'application/vnd.google-apps.document', // ← clave: Drive convierte a Google Doc\n  parents: [parentFolderId]\n};\n\n// Multipart/related: 2 partes, metadata JSON + contenido HTML\nconst boundary = 'AsesorIA_' + Date.now() + '_' + Math.random().toString(36).slice(2);\nconst CRLF = '\\r\\n';\n\nconst body = [\n  `--${boundary}`,\n  'Content-Type: application/json; charset=UTF-8',\n  '',\n  JSON.stringify(metadata),\n  `--${boundary}`,\n  'Content-Type: text/html; charset=UTF-8',\n  '',\n  html,\n  `--${boundary}--`,\n  ''\n].join(CRLF);\n\nconst contentType = `multipart/related; boundary=${boundary}`;\n\nreturn [{\n  json: {\n    body,\n    contentType,\n    fileName: fileNameBase,\n    parentFolderId,\n    analisis: $json.analisis,\n    metadatos: $json.metadatos\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6400,
+        240
+      ],
+      "id": "a7b8c9d0-e1f2-3456-abcd-567890123456",
+      "name": "Build Drive Upload Request v2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "={{ $json.contentType }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "={{ $json.contentType }}",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        6640,
+        240
+      ],
+      "id": "b8c9d0e1-f2a3-4567-bcde-678901234567",
+      "name": "Drive · Upload Doc v2",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "xnRG7bDNETzkis8z",
+          "name": "Drive AsesorIA - cuenta Nachomc"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// FASE 7 — Output final con URL del Google Doc generado\nconst driveResponse = $json;\nconst buildOutput = $('Build Drive Upload Request v2').first().json;\n\nreturn [{\n  json: {\n    documento_generado: {\n      id: driveResponse.id,\n      nombre: driveResponse.name,\n      url: driveResponse.webViewLink || `https://docs.google.com/document/d/${driveResponse.id}/edit`,\n      mimeType: driveResponse.mimeType,\n      tipo: 'word_report'\n    },\n    analisis: buildOutput.analisis,\n    metadatos: buildOutput.metadatos\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6880,
+        240
+      ],
+      "id": "c9d0e1f2-a3b4-5678-cdef-789012345678",
+      "name": "Format Document Output v2"
+    },
+    {
+      "parameters": {
+        "jsCode": "// FASE 6 — Construir contenido del email de aprobación al asesor\n// Recibe: { documento_generado, analisis, metadatos } de Format Document Output\n// Devuelve: { subject, html, docUrl, ... } para el nodo Gmail siguiente\n\nconst data = $json;\nconst analisis = data.analisis;\nconst documento = data.documento_generado;\nconst trigger = $('Google Drive Trigger').first().json;\n\n// === Helpers de formato ===\nfunction eur(n) {\n  if (n == null) return '-';\n  if (Math.abs(n) >= 1_000_000) return (n / 1_000_000).toFixed(2).replace('.', ',') + ' M €';\n  return new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(n) + ' €';\n}\nfunction pct(n, d = 1) {\n  if (n == null) return '-';\n  return (n * 100).toFixed(d).replace('.', ',') + ' %';\n}\nfunction ratio(n, d = 2) {\n  if (n == null) return '-';\n  return n.toFixed(d).replace('.', ',');\n}\n\n// === Datos clave ===\nconst empresaCarpeta = trigger.name || 'Cliente';\nconst fechaEnvio = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });\n\n// === HTML del email ===\nconst html = `<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\">\n<style>\n  body { font-family: -apple-system, 'Segoe UI', sans-serif; color: #1a1a1a; max-width: 720px; margin: 0 auto; padding: 16px; line-height: 1.5; }\n  h1 { color: #0f2647; font-size: 22px; border-bottom: 3px solid #c9a961; padding-bottom: 8px; }\n  h2 { color: #0f2647; font-size: 16px; margin-top: 24px; border-bottom: 1px solid #c9a961; padding-bottom: 4px; }\n  h3 { color: #1e3a5f; font-size: 13px; margin-top: 16px; }\n  .meta { color: #595959; font-size: 13px; }\n  .rating-box { display: inline-block; background: #0f2647; color: #c9a961; padding: 8px 16px; font-weight: 700; font-size: 18px; border-radius: 4px; margin: 8px 0; }\n  .key-box { background: #fff8e6; border-left: 4px solid #c9a961; padding: 12px; margin: 12px 0; }\n  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 12px; }\n  th { background: #0f2647; color: #c9a961; padding: 6px; text-align: left; }\n  td { border-bottom: 1px solid #e0e0e0; padding: 6px; vertical-align: top; }\n  .btn { display: inline-block; background: #0f2647; color: #c9a961; padding: 12px 24px; text-decoration: none; font-weight: 700; border-radius: 4px; margin: 8px 4px; }\n  .label { color: #707070; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }\n  .footer { color: #7f7f7f; font-size: 11px; margin-top: 24px; border-top: 1px solid #e0e0e0; padding-top: 12px; }\n</style>\n</head>\n<body>\n\n<h1>AsesorIA · Análisis listo para revisión</h1>\n\n<p class=\"meta\">\n  <strong>Cliente:</strong> ${empresaCarpeta}<br>\n  <strong>Fecha:</strong> ${fechaEnvio}<br>\n  <strong>Estado:</strong> Pendiente de tu aprobación\n</p>\n\n<h2>📋 Resumen ejecutivo</h2>\n\n<p><span class=\"label\">Situación financiera</span><br>\n<strong style=\"font-size: 16px;\">${analisis.resumen_ejecutivo.situacion_financiera}</strong></p>\n\n<p>${analisis.resumen_ejecutivo.posicion_global}</p>\n\n<p><span class=\"label\">Recomendación principal</span><br>\n${analisis.resumen_ejecutivo.recomendacion_principal}</p>\n\n<p><span class=\"label\">Siguiente paso</span><br>\n${analisis.resumen_ejecutivo.siguiente_paso}</p>\n\n<div class=\"key-box\">${analisis.resumen_ejecutivo.mensaje_clave}</div>\n\n<h2>⭐ Rating crediticio</h2>\n<p><span class=\"rating-box\">${analisis.rating_crediticio.rating_actual} — ${analisis.rating_crediticio.etiqueta}</span></p>\n<p>${analisis.rating_crediticio.explicacion}</p>\n<p><span class=\"label\">Evolución proyectada</span><br>\nActual <strong>${analisis.rating_crediticio.rating_actual}</strong> → 12 meses <strong>${analisis.rating_crediticio.rating_12m}</strong> → 24 meses <strong>${analisis.rating_crediticio.rating_24m}</strong></p>\n\n<h2>⚠️ Mapa de riesgos</h2>\n<table>\n<tr><th>Riesgo</th><th>Categoría</th><th>Prob.</th><th>Impacto</th></tr>\n${(analisis.riesgos || []).map(r => `<tr><td><strong>${r.titulo}</strong></td><td>${r.categoria}</td><td>${r.probabilidad}</td><td>${r.impacto}</td></tr>`).join('')}\n</table>\n<div class=\"key-box\"><em>${analisis.frases_bancarias.riesgos}</em></div>\n\n<h2>🎯 Plan de acción · resumen</h2>\n<h3>Corto plazo (0–3 meses)</h3>\n<ul>${analisis.plan_accion.corto_plazo.map(a => `<li><strong>[${a.prioridad}]</strong> ${a.descripcion} — Impacto: ${eur(a.impacto_eur_estimado)}</li>`).join('')}</ul>\n<h3>Medio plazo (3–12 meses)</h3>\n<ul>${analisis.plan_accion.medio_plazo.map(a => `<li><strong>[${a.prioridad}]</strong> ${a.descripcion} — Impacto: ${eur(a.impacto_eur_estimado)}</li>`).join('')}</ul>\n<h3>Largo plazo (12+ meses)</h3>\n<ul>${analisis.plan_accion.largo_plazo.map(a => `<li><strong>[${a.prioridad}]</strong> ${a.descripcion} — Impacto: ${eur(a.impacto_eur_estimado)}</li>`).join('')}</ul>\n<p><strong>Impacto total anual estimado:</strong> ${eur(analisis.plan_accion.impacto_total_anual_eur)}</p>\n\n<h2>💬 Frase de cierre para slides</h2>\n<div class=\"key-box\"><em>\"${analisis.frases_bancarias.conclusion}\"</em></div>\n\n<h2>📄 Documento completo</h2>\n<p>Tienes el informe completo (con tablas de magnitudes, ratios y todos los detalles) en formato Google Doc editable:</p>\n<p><a href=\"${documento.url}\" class=\"btn\">📖 Abrir informe completo</a></p>\n<p style=\"font-size: 12px; color: #707070;\">Puedes editar el documento directamente antes de aprobarlo. Tus cambios se conservarán en la versión final entregada al cliente.</p>\n\n<h2>✅ Tu decisión</h2>\n<p>Justo debajo de este email hay un botón para abrir el formulario de aprobación. Tienes <strong>3 opciones</strong>:</p>\n<ul>\n  <li><strong>Aprobar y entregar:</strong> el documento (tal como está, con tus ediciones si las hubo) se entrega al cliente.</li>\n  <li><em>Esta es la versión revisada (iteración 2/2). La opción de regenerar ya no está disponible.</em></li>\n</ul>\n\n<div class=\"footer\">\n  AsesorIA · Sistema automatizado · ${fechaEnvio}<br>\n  Coste de procesamiento: ${data.metadatos?.coste_total_acumulado_eur || '0'} €<br>\n  Documento generado automáticamente. <strong>Tu aprobación es obligatoria antes de entregar al cliente.</strong>\n</div>\n\n</body>\n</html>`;\n\nconst subject = `[AsesorIA] Análisis ${empresaCarpeta} — Revisión v2 pendiente de aprobación`;\n\nreturn [{\n  json: {\n    subject,\n    html,\n    docUrl: documento.url,\n    docNombre: documento.nombre,\n    empresa: empresaCarpeta,\n    fecha: fechaEnvio,\n    // pasamos todo el contexto para los siguientes nodos\n    analisis,\n    metadatos: data.metadatos,\n    documento_generado: documento\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7120,
+        240
+      ],
+      "id": "d0e1f2a3-b4c5-6789-defa-890123456789",
+      "name": "Build Approval Email v2"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "nachomc00@gmail.com",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "responseType": "customForm",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decisión",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "aprobar"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "messageButtonLabel": "Enviar decisión",
+          "responseFormTitle": "Aprobación AsesorIA (Revisión final)",
+          "responseFormDescription": "Esta es la versión revisada (iteración 2/2). Aprueba para archivar y cerrar el expediente.",
+          "limitWaitTime": {
+            "values": {
+              "resumeAmount": 7,
+              "resumeUnit": "days"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        7360,
+        240
+      ],
+      "id": "e1f2a3b4-c5d6-7890-efab-901234567890",
+      "name": "Send message and wait v2",
+      "webhookId": "f3a4b5c6-d7e8-9012-fabc-0123456789ab",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Zuszk0bm4lTjBER9",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "nachomc00@gmail.com",
+        "subject": "=✅ [AsesorIA] Informe {{ $('Google Drive Trigger').first().json.name }} (v2) aprobado y listo",
+        "message": "=<p>El informe financiero revisado de <strong>{{ $('Google Drive Trigger').first().json.name }}</strong> ha sido <strong>aprobado</strong>.</p><p>Puedes consultarlo en Google Drive:<br><a href=\"{{ $('Format Document Output v2').first().json.documento_generado.url }}\">{{ $('Format Document Output v2').first().json.documento_generado.nombre }}</a></p><p>AsesorIA · Flujo automatizado</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        7600,
+        80
+      ],
+      "id": "f2a3b4c5-d6e7-8901-fabc-012345678901",
+      "name": "Notify Approval v2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Zuszk0bm4lTjBER9",
+          "name": "Gmail account"
+        }
+      }
     }
   ],
   "pinData": {},
@@ -1128,6 +1441,134 @@
         [
           {
             "node": "Send message and wait for response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response": {
+      "main": [
+        [
+          {
+            "node": "Switch · Decisión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch · Decisión": {
+      "main": [
+        [
+          {
+            "node": "Notify Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Regeneration Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Regeneration Request": {
+      "main": [
+        [
+          {
+            "node": "Anthropic - Regenerate Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic - Regenerate Analysis": {
+      "main": [
+        [
+          {
+            "node": "Parse Regeneration Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Regeneration Response": {
+      "main": [
+        [
+          {
+            "node": "Build Report HTML v2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Report HTML v2": {
+      "main": [
+        [
+          {
+            "node": "Build Drive Upload Request v2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Drive Upload Request v2": {
+      "main": [
+        [
+          {
+            "node": "Drive · Upload Doc v2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive · Upload Doc v2": {
+      "main": [
+        [
+          {
+            "node": "Format Document Output v2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Document Output v2": {
+      "main": [
+        [
+          {
+            "node": "Build Approval Email v2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Approval Email v2": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait v2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait v2": {
+      "main": [
+        [
+          {
+            "node": "Notify Approval v2",
             "type": "main",
             "index": 0
           }
