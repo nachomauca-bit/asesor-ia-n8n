@@ -76,14 +76,26 @@ Nodos: `Build Report HTML` → `Build Drive Upload Request` → `Drive · Upload
 - Google Doc generado y subido a Drive ✅
 - PPT (.pptx) pendiente de implementar
 
-### Fase 8 · Archivo y notificación ❌ PENDIENTE — PUNTO DE PARADA ACTUAL
-**El flujo termina en `Send message and wait for response`. No hay nodos conectados después.**
+### Fase 8 · Archivo y notificación ✅ IMPLEMENTADA
+Nodos: `Switch · Decisión` → dos ramas:
 
-Lo que falta construir:
-1. **Switch · Decisión del asesor** — bifurcar según respuesta del formulario Gmail
-2. **Rama "Aprobar"**: mover Doc a carpeta final en Drive + notificación de cierre al asesor
-3. **Rama "Regenerar"**: recoger feedback → volver a `Build Anthropic Request - Analysis` con contexto adicional
-4. **Rama "Rechazar"**: notificación y fin del flujo
+**Rama "Aprobar"** (output 0):
+- `Notify Approval` — email Gmail confirmando aprobación con enlace al Google Doc
+
+**Rama "Regenerar"** (output 1) — máx. 1 iteración adicional (2 en total):
+- `Build Regeneration Request` — Code: construye llamada Claude con feedback del asesor + análisis previo
+- `Anthropic - Regenerate Analysis` — HTTP Request: misma API, timeout 120 s
+- `Parse Regeneration Response` — Code: extrae análisis revisado
+- `Build Report HTML v2` — Code: HTML del informe revisado
+- `Build Drive Upload Request v2` — Code: multipart Drive API, nombre lleva sufijo ` (v2)`
+- `Drive · Upload Doc v2` — HTTP Request: sube el Google Doc v2
+- `Format Document Output v2` — Code: extrae URL y nombre del Doc
+- `Build Approval Email v2` — Code: email con solo la opción "aprobar" (sin regenerar)
+- `Send message and wait v2` — Gmail: espera la aprobación final
+- `Notify Approval v2` — Gmail: confirmación final de cierre
+
+El formulario de `Send message and wait for response` tiene: `aprobar` / `regenerar`.
+El formulario de `Send message and wait v2` tiene solo: `aprobar` (límite de 2 iteraciones).
 
 ## Convenciones críticas de los prompts
 
@@ -113,9 +125,5 @@ Lo que falta construir:
 
 ## Pendientes / decisiones abiertas
 
-- [ ] **Fase 8 — siguiente paso inmediato**: conectar nodos tras `Send message and wait for response`:
-  - Switch según decisión del asesor (Aprobar / Regenerar / Rechazar)
-  - Rama Aprobar: archivar Doc en Drive + notificación final
-  - Rama Regenerar: loop con feedback al agente IA (máx. 2 iteraciones)
-- [ ] Generación de PPT (.pptx) para la reunión
-- [ ] Confirmar qué opciones exactas tiene el formulario de aprobación en Gmail (para diseñar el Switch)
+- [ ] Generación de PPT (.pptx) para la reunión (Fase 7 aún incompleta)
+- [ ] Rama "Aprobar": mover Doc a carpeta de archivo definitiva en Drive (actualmente solo notifica)
